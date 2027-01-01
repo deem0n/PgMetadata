@@ -9,7 +9,14 @@
 		"language",
 		"returnType",
 		"code",
-		"stub"
+		"stub",
+		"sqlDefinition",
+		"routineKind",
+		"returnsSet",
+		"securityDefiner",
+		"volatility",
+		"parallelSafety",
+		"configurationSettings"
 	],
 	"name" : "SqlTriggerFunction",
 	"type" : "normal"

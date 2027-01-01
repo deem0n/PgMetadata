@@ -26,9 +26,7 @@ AND 	pronamespace IN (
 	FROM pg_namespace
 	WHERE nspname !~ ''^pg_'' AND nspname <> ''information_schema'')'
 		format:
-			{(self database postgresql databaseMajorVersion >= 11
-				ifTrue: [ 'prokind::text AS prokind' ]
-				ifFalse: [ 'case when proisagg then $$a$$ when proiswindow then $$w$$ else $$f$$ end as prokind' ]).
+			{(self routineMetadataColumnsForVersion: self database postgresql databaseMajorVersion).
 			(self database postgresql databaseMajorVersion >= 14
 				ifTrue: [ 'CASE WHEN prosqlbody IS NOT NULL THEN pg_get_function_sqlbody(pg_proc.oid) ELSE prosrc END' ]
 				ifFalse: [ 'prosrc' ])}

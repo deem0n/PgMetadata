@@ -31,6 +31,11 @@ The catalog queries contain version-dependent handling for PostgreSQL before
 11 (`prokind`) and before 14 (SQL-standard routine bodies), but that is not a
 claim that those server versions have passed the current suite.
 
+Additional validation on **2027-01-01**: **Pharo 14**, with Moose 13 already
+loaded, and **PostgreSQL 15.14** passed all **33 PgMetadata tests**. This run
+includes complete routine definitions and execution metadata. It does not
+establish fresh-image installation support or a PostgreSQL version matrix.
+
 The P3 baseline currently tracks `github://deem0n/P3:master`. At validation time,
 the fork and upstream `svenvc/P3:master` both pointed to the revision above.
 Since this dependency is a moving branch, pinning PgMetadata alone does not pin
@@ -143,6 +148,58 @@ arguments receive positional names such as `$1`. Routine names are not unique:
 retain the OID and argument types when distinguishing overloads. Functions and
 procedures are represented by the current routine model; it does not expose a
 separate procedure entity class.
+
+### Complete routine definitions and execution metadata
+
+Each routine exposes its body through `code` and the server-rendered complete
+`CREATE OR REPLACE FUNCTION` or `CREATE OR REPLACE PROCEDURE` statement through
+`sqlDefinition`. The definition includes argument defaults, return clauses,
+language, execution attributes and routine-local settings. PostgreSQL renders
+this statement from its catalogs: it is not the original migration text and
+does not preserve its whitespace or comments outside the stored body.
+
+```smalltalk
+pgDB getFunctions
+    reject: #isStub
+    thenCollect: [ :routine |
+        { routine namespace name.
+          routine name.
+          routine routineKind.
+          routine sqlDefinition.
+          routine code.
+          routine returnsSet.
+          routine securityDefiner.
+          routine volatility.
+          routine parallelSafety.
+          routine configurationSettings } ].
+```
+
+| Accessor | Value |
+| --- | --- |
+| `sqlDefinition` | Complete server-rendered DDL; `nil` for aggregates |
+| `routineKind` | PostgreSQL code: `f` function, `p` procedure, `a` aggregate, `w` window function |
+| `returnsSet` | Boolean from `proretset` |
+| `securityDefiner` | Boolean from `prosecdef` |
+| `volatility` | `i` immutable, `s` stable, `v` volatile |
+| `parallelSafety` | `s` safe, `r` restricted, `u` unsafe; `nil` before PostgreSQL 9.6 |
+| `configurationSettings` | Array of `name=value` strings from `proconfig`; empty when no settings are configured |
+
+The same API applies to ordinary routines, trigger functions and system stubs.
+An example configuration array is `#('search_path=pg_catalog, public'
+'work_mem=64MB')`; values are kept intact rather than split on commas or equals
+signs. The body remains unchanged for existing parsers. SQL-standard bodies
+(PostgreSQL 14+) still use `pg_get_function_sqlbody` for `code`.
+
+Aggregates retain their existing `SqlAggregateFunction` representation and
+metadata; `sqlDefinition` is `nil` because `pg_get_functiondef` rejects them.
+Both application and system routine queries guard aggregates before calling
+that function. Catalog layouts before PostgreSQL 11 retain the existing
+`proisagg`/`proiswindow` handling. Those query-generation paths are unit-tested;
+they are not a substitute for testing against older PostgreSQL servers.
+
+Catalog semantics are documented in PostgreSQL's
+[`pg_proc` reference](https://www.postgresql.org/docs/15/catalog-pg-proc.html)
+and [`pg_get_functiondef` reference](https://www.postgresql.org/docs/15/functions-info.html).
 
 Inspect trigger ownership and the invoked trigger function:
 
@@ -278,16 +335,18 @@ Run the unit and scenario classes together:
 ```smalltalk
 | suite result |
 suite := TestSuite named: 'PgMetadata'.
-{ PgConnectionTest. PgDatabaseTest. PgTriggerTest. PgScenarioTest }
+{ PgConnectionTest. PgDatabaseTest. PgTriggerTest. PgRoutineMetadataTest. PgScenarioTest }
     do: [ :testClass | suite addTest: testClass suite ].
 result := suite run.
 result inspect.
 ```
 
-The latest validation passed **24 tests, zero failures, zero errors** against
-PostgreSQL 15.14. Scenarios cover tables, columns, routines, argument modes and
+The latest validation passed **33 tests, zero failures, zero errors** in
+Pharo 14 against PostgreSQL 15.14 on 2027-01-01. Scenarios cover tables, columns, routines, argument modes and
 positions, ordinary/materialized views, partitions, triggers, SQL-standard
-routine bodies, and CHECK/exclusion constraint routine dependencies. No CI
+routine bodies, full SQL/PL/pgSQL/procedure/trigger definitions, execution
+metadata, aggregate guards, and CHECK/exclusion constraint routine dependencies.
+Unit tests cover the pre-11 and pre-9.6 catalog projections. No CI
 matrix currently establishes support for other Pharo/Moose/PostgreSQL versions.
 
 ## History and license
