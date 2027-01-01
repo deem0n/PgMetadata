@@ -8,6 +8,7 @@ extractStubFunctions: isStub
 				ifTrue: [ SqlTriggerFunction oid: (func at: #oid) name: (func at: #proname) owner: owner stub: isStub ]
 				ifFalse: [ self extractNonTriggerFunctionFrom: func withOwner: owner toBeStub: isStub ].
 			function code: (func at: 'prosrc').
+			self extractRoutineMetadataFrom: func into: function.
 			language := SqlLanguage
 				oid: (func at: #prolang)
 				name: (func at: #prolangname)

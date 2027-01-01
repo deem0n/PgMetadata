@@ -1,0 +1,1 @@
+Unit coverage of version-specific routine catalog projections and the metadata collection contract. Live PostgreSQL extraction is covered by PgScenarioTest.

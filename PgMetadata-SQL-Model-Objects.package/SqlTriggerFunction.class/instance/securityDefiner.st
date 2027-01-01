@@ -1,0 +1,4 @@
+accessing
+securityDefiner
+
+	^ securityDefiner
